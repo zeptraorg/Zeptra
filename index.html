@@ -941,6 +941,14 @@
     transform: translateY(0);
   }
 
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+
   /* ── RESPONSIVE ── */
   @media (max-width: 600px) {
     .hero-stats { gap: 28px; }
@@ -1292,51 +1300,118 @@
 </footer>
 
 <script>
-  // ── STRICT FOLLOW TRACKING ──
+  // ══════════════════════════════════════════
+  // ZEPTRA WAITLIST — STRICT SECURITY SYSTEM
+  // ══════════════════════════════════════════
+
+  // Track which platforms have been genuinely clicked
   const followed = { twitter: false, instagram: false, youtube: false };
-  const followTimers = { twitter: null, instagram: null, youtube: null };
-  const FOLLOW_REQUIRED_TIME = 5000; // must spend 5 seconds on the page
+  const clickTimestamps = { twitter: 0, instagram: 0, youtube: 0 };
+  const MINIMUM_VISIT_TIME = 8000; // 8 seconds minimum on platform page
+
+  // Disable checkbox completely until all followed
+  const checkbox = document.getElementById('followConfirm');
+  if (checkbox) {
+    checkbox.disabled = true;
+    // Prevent checkbox being ticked manually before following
+    checkbox.addEventListener('click', function(e) {
+      const allFollowed = Object.values(followed).every(Boolean);
+      if (!allFollowed) {
+        e.preventDefault();
+        showWarning('⚠️ You must click and visit all 3 platforms first before ticking this box.');
+        // Shake the follow buttons to draw attention
+        shakeUnfollowed();
+        return false;
+      }
+    });
+  }
 
   function markFollowed(platform) {
-    // Clear any existing timer
-    if (followTimers[platform]) clearTimeout(followTimers[platform]);
-    // Only mark as followed after 5 seconds — enough time to actually follow
-    followTimers[platform] = setTimeout(() => {
-      followed[platform] = true;
-      const btn = document.getElementById('follow' + platform.charAt(0).toUpperCase() + platform.slice(1));
-      if (btn) {
-        btn.classList.add('followed');
-        btn.style.borderColor = 'rgba(76,175,80,0.5)';
-        btn.style.background = 'rgba(76,175,80,0.1)';
+    // Record when they clicked
+    clickTimestamps[platform] = Date.now();
+
+    // Listen for when they come back to this tab
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        // They came back — check how long they were away
+        const timeAway = Date.now() - clickTimestamps[platform];
+        if (timeAway >= MINIMUM_VISIT_TIME) {
+          // They spent enough time — mark as followed
+          confirmFollowed(platform);
+        } else {
+          // They came back too quickly — not enough time to follow
+          const remaining = Math.ceil((MINIMUM_VISIT_TIME - timeAway) / 1000);
+          showWarning(`⚠️ You came back too fast! Please actually follow @zeptraapp on ${platform} and spend at least ${remaining} more seconds there.`);
+          // Reset that platform
+          followed[platform] = false;
+          const btn = document.getElementById('follow' + capitalize(platform));
+          if (btn) {
+            btn.classList.remove('followed');
+            btn.style.borderColor = '';
+            btn.style.background = '';
+            btn.style.color = '';
+          }
+        }
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
-      updateFollowProgress();
-    }, FOLLOW_REQUIRED_TIME);
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
-  function updateFollowProgress() {
+  function confirmFollowed(platform) {
+    followed[platform] = true;
+    const btn = document.getElementById('follow' + capitalize(platform));
+    if (btn) {
+      btn.classList.add('followed');
+      btn.style.borderColor = 'rgba(76,175,80,0.6)';
+      btn.style.background = 'rgba(76,175,80,0.12)';
+      btn.style.color = '#4CAF50';
+      btn.innerHTML = btn.innerHTML + ' <span style="margin-left:auto;font-size:12px;">✅ Done</span>';
+      btn.style.pointerEvents = 'none'; // Can't click again
+    }
+    updateProgress();
+  }
+
+  function updateProgress() {
     const count = Object.values(followed).filter(Boolean).length;
     const progressEl = document.getElementById('followProgress');
+
     if (progressEl) {
-      progressEl.textContent = count + '/3 platforms followed';
-      progressEl.style.color = count === 3 ? '#4CAF50' : 'rgba(255,255,255,0.4)';
+      if (count === 0) {
+        progressEl.textContent = '0/3 platforms followed — click each button above';
+        progressEl.style.color = 'rgba(255,255,255,0.3)';
+      } else if (count === 1) {
+        progressEl.textContent = '1/3 ✅ — 2 more to go';
+        progressEl.style.color = '#FFD700';
+      } else if (count === 2) {
+        progressEl.textContent = '2/3 ✅✅ — 1 more to go';
+        progressEl.style.color = '#FFD700';
+      } else if (count === 3) {
+        progressEl.textContent = '3/3 ✅✅✅ — All platforms followed!';
+        progressEl.style.color = '#4CAF50';
+        // Now enable the checkbox
+        const confirmSection = document.getElementById('confirmSection');
+        if (confirmSection) confirmSection.style.display = 'block';
+        if (checkbox) {
+          checkbox.disabled = false;
+          checkbox.style.cursor = 'pointer';
+        }
+      }
     }
-    // Only show checkbox after ALL three are followed
-    const confirmSection = document.getElementById('confirmSection');
-    if (confirmSection) {
-      confirmSection.style.display = count === 3 ? 'block' : 'none';
-    }
-    checkFollowStatus();
+    checkSubmitStatus();
   }
 
-  function checkFollowStatus() {
-    const checkbox = document.getElementById('followConfirm');
+  function checkSubmitStatus() {
     const submitBtn = document.getElementById('submitBtn');
     const allFollowed = Object.values(followed).every(Boolean);
-    if (allFollowed && checkbox && checkbox.checked) {
+    const checkboxChecked = checkbox && checkbox.checked;
+
+    if (allFollowed && checkboxChecked) {
       submitBtn.disabled = false;
       submitBtn.style.opacity = '1';
       submitBtn.style.cursor = 'pointer';
-      submitBtn.style.boxShadow = '0 0 40px rgba(255,215,0,0.4)';
+      submitBtn.style.boxShadow = '0 0 50px rgba(255,215,0,0.5)';
+      submitBtn.textContent = '🏆 Join The Waitlist';
     } else {
       submitBtn.disabled = true;
       submitBtn.style.opacity = '0.4';
@@ -1345,81 +1420,124 @@
     }
   }
 
-  // ── IP DUPLICATE DETECTION ──
-  async function checkDuplicateIP() {
-    try {
-      // Get user's IP address
-      const ipRes = await fetch('https://api.ipify.org?format=json');
-      const ipData = await ipRes.json();
-      const userIP = ipData.ip;
+  // Add checkbox change listener
+  if (checkbox) {
+    checkbox.addEventListener('change', checkSubmitStatus);
+  }
 
-      // Check localStorage for existing submission from this device
-      const existingSubmission = localStorage.getItem('zeptra_submitted');
-      const existingIP = localStorage.getItem('zeptra_ip');
-
-      if (existingSubmission === 'true' || existingIP === userIP) {
-        // Already submitted — show duplicate message
-        const form = document.getElementById('waitlistForm');
-        const success = document.getElementById('formSuccess');
-        if (form) form.style.display = 'none';
-        if (success) {
-          success.style.display = 'block';
-          success.innerHTML = `
-            <span class="form-success-icon">⚠️</span>
-            <div class="form-success-title" style="color:#FF6B6B;">ALREADY REGISTERED</div>
-            <p class="form-success-text">This device has already joined the Zeptra waitlist.<br>One account per device only. See you at launch! 🏆</p>
-          `;
+  function shakeUnfollowed() {
+    ['twitter', 'instagram', 'youtube'].forEach(platform => {
+      if (!followed[platform]) {
+        const btn = document.getElementById('follow' + capitalize(platform));
+        if (btn) {
+          btn.style.animation = 'shake 0.5s ease';
+          setTimeout(() => btn.style.animation = '', 500);
         }
-        return false;
       }
-      return { valid: true, ip: userIP };
-    } catch(err) {
-      // If IP check fails — allow submission
-      return { valid: true, ip: 'unknown' };
+    });
+  }
+
+  function showWarning(msg) {
+    const warning = document.getElementById('followWarning');
+    if (warning) {
+      warning.textContent = msg;
+      warning.style.display = 'block';
+      setTimeout(() => warning.style.display = 'none', 5000);
     }
   }
 
-  // ── FORM SUBMISSION ──
-  const form = document.getElementById('waitlistForm');
-  const success = document.getElementById('formSuccess');
+  function capitalize(str) {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
 
-  // Check for duplicate on page load
-  window.addEventListener('load', async () => {
-    const existing = localStorage.getItem('zeptra_submitted');
-    if (existing === 'true') {
-      if (form) form.style.display = 'none';
-      if (success) {
-        success.style.display = 'block';
-        success.innerHTML = `
-          <span class="form-success-icon">✅</span>
-          <div class="form-success-title">YOU'RE ALREADY IN!</div>
-          <p class="form-success-text">You've already joined the Zeptra waitlist from this device.<br>We'll reach out when early access drops. 🏆</p>
-        `;
+  // ══════════════════════════════════════════
+  // IP ADDRESS — ONE SUBMISSION PER DEVICE
+  // ══════════════════════════════════════════
+
+  let userIP = null;
+
+  // Fetch IP immediately on page load
+  async function fetchIP() {
+    try {
+      const res = await fetch('https://api.ipify.org?format=json');
+      const data = await res.json();
+      userIP = data.ip;
+
+      // Check immediately if this IP already submitted
+      const storedIPs = JSON.parse(localStorage.getItem('zeptra_ips') || '[]');
+      const deviceSubmitted = localStorage.getItem('zeptra_submitted') === 'true';
+
+      if (deviceSubmitted || storedIPs.includes(userIP)) {
+        showAlreadyRegistered();
       }
+    } catch(err) {
+      userIP = 'unknown';
     }
-  });
+  }
+
+  function showAlreadyRegistered() {
+    const formEl = document.getElementById('waitlistForm');
+    const successEl = document.getElementById('formSuccess');
+    const waitlistSection = document.getElementById('waitlist');
+
+    if (formEl) formEl.style.display = 'none';
+    if (successEl) {
+      successEl.style.display = 'block';
+      successEl.innerHTML = `
+        <span class="form-success-icon">🚫</span>
+        <div class="form-success-title" style="color:#FF6B6B;">ALREADY REGISTERED</div>
+        <p class="form-success-text">
+          This device has already joined the Zeptra waitlist.<br><br>
+          <strong style="color:var(--gold)">One registration per device.</strong><br>
+          We'll see you at launch! 🏆
+        </p>
+      `;
+    }
+  }
+
+  // Run IP fetch immediately
+  fetchIP();
+
+  // ══════════════════════════════════════════
+  // FORM SUBMISSION
+  // ══════════════════════════════════════════
+
+  const form = document.getElementById('waitlistForm');
+  const successEl = document.getElementById('formSuccess');
 
   if (form) {
     form.addEventListener('submit', async function(e) {
       e.preventDefault();
 
-      // Check all platforms followed
+      const submitBtn = document.getElementById('submitBtn');
+
+      // Final check — all platforms followed
       if (!Object.values(followed).every(Boolean)) {
-        document.getElementById('followWarning').style.display = 'block';
+        showWarning('⚠️ You must follow Zeptra on all 3 platforms before submitting.');
+        shakeUnfollowed();
         return;
       }
 
-      // Check duplicate IP
-      const ipCheck = await checkDuplicateIP();
-      if (!ipCheck || !ipCheck.valid) return;
+      // Final check — checkbox ticked
+      if (!checkbox || !checkbox.checked) {
+        showWarning('⚠️ Please tick the confirmation box to continue.');
+        return;
+      }
 
-      const submitBtn = document.getElementById('submitBtn');
-      submitBtn.textContent = 'Submitting...';
+      // Final IP duplicate check
+      const storedIPs = JSON.parse(localStorage.getItem('zeptra_ips') || '[]');
+      if (localStorage.getItem('zeptra_submitted') === 'true' || (userIP && userIP !== 'unknown' && storedIPs.includes(userIP))) {
+        showAlreadyRegistered();
+        return;
+      }
+
+      // All checks passed — submit
+      submitBtn.textContent = '⏳ Submitting...';
       submitBtn.disabled = true;
 
       const data = new FormData(form);
-      // Add IP to form data
-      data.append('ip_address', ipCheck.ip || 'unknown');
+      data.append('ip_address', userIP || 'unknown');
+      data.append('device_time', new Date().toISOString());
 
       try {
         const res = await fetch(form.action, {
@@ -1427,28 +1545,38 @@
           body: data,
           headers: { 'Accept': 'application/json' }
         });
+
         if (res.ok) {
-          // Save to localStorage to prevent duplicates
+          // Lock this device permanently
           localStorage.setItem('zeptra_submitted', 'true');
-          localStorage.setItem('zeptra_ip', ipCheck.ip || 'unknown');
+          if (userIP && userIP !== 'unknown') {
+            const ips = JSON.parse(localStorage.getItem('zeptra_ips') || '[]');
+            ips.push(userIP);
+            localStorage.setItem('zeptra_ips', JSON.stringify(ips));
+          }
+          // Show success
           form.style.display = 'none';
-          success.style.display = 'block';
+          successEl.style.display = 'block';
+        } else {
+          submitBtn.textContent = '🏆 Join The Waitlist';
+          submitBtn.disabled = false;
+          showWarning('⚠️ Something went wrong. Please try again.');
         }
       } catch(err) {
         submitBtn.textContent = '🏆 Join The Waitlist';
         submitBtn.disabled = false;
-        console.error(err);
+        showWarning('⚠️ Connection error. Please check your internet and try again.');
       }
     });
   }
 
-  // Scroll reveal
+  // ══════════════════════════════════════════
+  // SCROLL REVEAL
+  // ══════════════════════════════════════════
   const reveals = document.querySelectorAll('.reveal');
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('visible');
-      }
+      if (entry.isIntersecting) entry.target.classList.add('visible');
     });
   }, { threshold: 0.1 });
   reveals.forEach(el => observer.observe(el));
