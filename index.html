@@ -716,6 +716,130 @@
     letter-spacing: 1px;
   }
 
+  /* ── FOLLOW SECTION ── */
+  .follow-section {
+    background: rgba(0,71,255,0.06);
+    border: 1px solid rgba(0,71,255,0.2);
+    border-radius: 16px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .follow-label {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+  }
+
+  .follow-sub {
+    font-size: 12px;
+    color: rgba(255,255,255,0.4);
+    margin-top: -8px;
+  }
+
+  .follow-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .follow-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    border: 1px solid transparent;
+  }
+
+  .follow-btn span { font-size: 18px; }
+
+  .twitter-btn {
+    background: rgba(29,161,242,0.1);
+    border-color: rgba(29,161,242,0.3);
+    color: #1DA1F2;
+  }
+
+  .twitter-btn:hover {
+    background: rgba(29,161,242,0.2);
+    transform: translateX(4px);
+  }
+
+  .instagram-btn {
+    background: rgba(225,48,108,0.1);
+    border-color: rgba(225,48,108,0.3);
+    color: #E1306C;
+  }
+
+  .instagram-btn:hover {
+    background: rgba(225,48,108,0.2);
+    transform: translateX(4px);
+  }
+
+  .youtube-btn {
+    background: rgba(255,0,0,0.1);
+    border-color: rgba(255,0,0,0.3);
+    color: #FF0000;
+  }
+
+  .youtube-btn:hover {
+    background: rgba(255,0,0,0.2);
+    transform: translateX(4px);
+  }
+
+  .follow-btn.followed {
+    opacity: 0.6;
+    position: relative;
+  }
+
+  .follow-btn.followed::after {
+    content: '✅ Done';
+    margin-left: auto;
+    font-size: 12px;
+    color: #4CAF50;
+  }
+
+  .follow-confirm {
+    margin-top: 4px;
+  }
+
+  .follow-check-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .follow-check-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: var(--gold);
+  }
+
+  .follow-check-text {
+    font-size: 13px;
+    color: rgba(255,255,255,0.7);
+  }
+
+  .follow-warning {
+    text-align: center;
+    font-size: 12px;
+    color: #FF6B6B;
+    margin-top: -8px;
+  }
+
   /* ── SOCIAL PROOF ── */
   .social-strip {
     padding: 40px 24px;
@@ -1101,7 +1225,32 @@
           <option value="friend">Friend / Word of mouth</option>
         </select>
       </div>
-      <button class="form-submit" type="submit">🏆 Join The Waitlist</button>
+
+      <!-- FOLLOW REQUIREMENT SECTION -->
+      <div class="follow-section">
+        <div class="follow-label">⚡ REQUIRED — Follow Zeptra On All Platforms To Continue</div>
+        <p class="follow-sub">You must follow us on all 3 platforms before joining the waitlist.</p>
+        <div class="follow-buttons">
+          <a href="https://x.com/zeptraapp" target="_blank" class="follow-btn twitter-btn" id="followTwitter" onclick="markFollowed('twitter')">
+            <span>𝕏</span> Follow on Twitter
+          </a>
+          <a href="https://instagram.com/zeptraapp" target="_blank" class="follow-btn instagram-btn" id="followInstagram" onclick="markFollowed('instagram')">
+            <span>📸</span> Follow on Instagram
+          </a>
+          <a href="https://youtube.com/@zeptraapp" target="_blank" class="follow-btn youtube-btn" id="followYoutube" onclick="markFollowed('youtube')">
+            <span>▶</span> Subscribe on YouTube
+          </a>
+        </div>
+        <div class="follow-confirm">
+          <label class="follow-check-label">
+            <input type="checkbox" id="followConfirm" onchange="checkFollowStatus()"/>
+            <span class="follow-check-text">✅ I have followed Zeptra on all 3 platforms</span>
+          </label>
+        </div>
+      </div>
+
+      <button class="form-submit" type="submit" id="submitBtn" disabled style="opacity:0.4;cursor:not-allowed;">🏆 Join The Waitlist</button>
+      <p class="follow-warning" id="followWarning" style="display:none;">⚠️ Please follow Zeptra on all platforms and check the box to continue.</p>
     </form>
 
     <!-- Success Message -->
@@ -1134,6 +1283,34 @@
 </footer>
 
 <script>
+  // Follow tracking
+  const followed = { twitter: false, instagram: false, youtube: false };
+
+  function markFollowed(platform) {
+    setTimeout(() => {
+      followed[platform] = true;
+      const btn = document.getElementById('follow' + platform.charAt(0).toUpperCase() + platform.slice(1));
+      if (btn) btn.classList.add('followed');
+      checkFollowStatus();
+    }, 2000);
+  }
+
+  function checkFollowStatus() {
+    const checkbox = document.getElementById('followConfirm');
+    const submitBtn = document.getElementById('submitBtn');
+    const warning = document.getElementById('followWarning');
+    if (checkbox && checkbox.checked) {
+      submitBtn.disabled = false;
+      submitBtn.style.opacity = '1';
+      submitBtn.style.cursor = 'pointer';
+      warning.style.display = 'none';
+    } else {
+      submitBtn.disabled = true;
+      submitBtn.style.opacity = '0.4';
+      submitBtn.style.cursor = 'not-allowed';
+    }
+  }
+
   // Form submission handler
   const form = document.getElementById('waitlistForm');
   const success = document.getElementById('formSuccess');
