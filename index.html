@@ -1301,73 +1301,148 @@
 
 <script>
   // ══════════════════════════════════════════
-  // ZEPTRA WAITLIST — STRICT SECURITY SYSTEM
+  // ZEPTRA WAITLIST — MAXIMUM STRICT SECURITY
   // ══════════════════════════════════════════
 
-  // Track which platforms have been genuinely clicked
   const followed = { twitter: false, instagram: false, youtube: false };
   const clickTimestamps = { twitter: 0, instagram: 0, youtube: 0 };
-  const MINIMUM_VISIT_TIME = 8000; // 8 seconds minimum on platform page
+  const clickCounts = { twitter: 0, instagram: 0, youtube: 0 };
+  const MINIMUM_TIME = 30000; // 30 seconds minimum away per platform
 
-  // Disable checkbox completely until all followed
+  // Disable checkbox completely on load
   const checkbox = document.getElementById('followConfirm');
   if (checkbox) {
     checkbox.disabled = true;
-    // Prevent checkbox being ticked manually before following
+    checkbox.style.cursor = 'not-allowed';
     checkbox.addEventListener('click', function(e) {
-      const allFollowed = Object.values(followed).every(Boolean);
-      if (!allFollowed) {
+      if (!Object.values(followed).every(Boolean)) {
         e.preventDefault();
-        showWarning('⚠️ You must click and visit all 3 platforms first before ticking this box.');
-        // Shake the follow buttons to draw attention
+        showWarning('⚠️ You must genuinely follow all 3 platforms first. Each platform requires at least 30 seconds.');
         shakeUnfollowed();
         return false;
       }
     });
   }
 
+  // Disable submit button completely on load
+  const submitBtn = document.getElementById('submitBtn');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.style.opacity = '0.4';
+    submitBtn.style.cursor = 'not-allowed';
+  }
+
   function markFollowed(platform) {
-    // Record when they clicked
+    // Prevent clicking already followed platforms
+    if (followed[platform]) return;
+
+    // Record click count and timestamp
+    clickCounts[platform]++;
     clickTimestamps[platform] = Date.now();
 
-    // Listen for when they come back to this tab
-    const handleVisibilityChange = () => {
+    // Update button to show pending state
+    const btn = document.getElementById('follow' + capitalize(platform));
+    if (btn) {
+      btn.style.borderColor = 'rgba(255,215,0,0.4)';
+      btn.style.background = 'rgba(255,215,0,0.06)';
+      btn.style.color = 'rgba(255,215,0,0.8)';
+      // Update text to show countdown
+      startCountdown(platform, btn);
+    }
+
+    // Listen for tab visibility change — when they come back
+    const handleReturn = () => {
       if (!document.hidden) {
-        // They came back — check how long they were away
+        document.removeEventListener('visibilitychange', handleReturn);
         const timeAway = Date.now() - clickTimestamps[platform];
-        if (timeAway >= MINIMUM_VISIT_TIME) {
-          // They spent enough time — mark as followed
+
+        if (timeAway >= MINIMUM_TIME) {
+          // Enough time spent — mark as followed
           confirmFollowed(platform);
         } else {
-          // They came back too quickly — not enough time to follow
-          const remaining = Math.ceil((MINIMUM_VISIT_TIME - timeAway) / 1000);
-          showWarning(`⚠️ You came back too fast! Please actually follow @zeptraapp on ${platform} and spend at least ${remaining} more seconds there.`);
-          // Reset that platform
-          followed[platform] = false;
-          const btn = document.getElementById('follow' + capitalize(platform));
-          if (btn) {
-            btn.classList.remove('followed');
-            btn.style.borderColor = '';
-            btn.style.background = '';
-            btn.style.color = '';
-          }
+          // Came back too fast — RESET completely
+          const secondsAway = Math.floor(timeAway / 1000);
+          const secondsNeeded = Math.ceil((MINIMUM_TIME - timeAway) / 1000);
+          resetPlatform(platform, secondsNeeded, secondsAway);
         }
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    document.addEventListener('visibilitychange', handleReturn);
+  }
+
+  function startCountdown(platform, btn) {
+    let seconds = 30;
+    const originalHTML = btn.innerHTML;
+    const interval = setInterval(() => {
+      if (followed[platform] || document.hidden) {
+        clearInterval(interval);
+        return;
+      }
+      if (!document.hidden) {
+        seconds--;
+        if (seconds <= 0) {
+          clearInterval(interval);
+        }
+      }
+    }, 1000);
+  }
+
+  function resetPlatform(platform, secondsNeeded, secondsAway) {
+    followed[platform] = false;
+    const btn = document.getElementById('follow' + capitalize(platform));
+    if (btn) {
+      btn.classList.remove('followed');
+
+      // Restore original button style based on platform
+      if (platform === 'twitter') {
+        btn.style.borderColor = 'rgba(29,161,242,0.3)';
+        btn.style.background = 'rgba(29,161,242,0.1)';
+        btn.style.color = '#1DA1F2';
+        btn.innerHTML = '<span>𝕏</span> Follow on Twitter / X';
+      } else if (platform === 'instagram') {
+        btn.style.borderColor = 'rgba(225,48,108,0.3)';
+        btn.style.background = 'rgba(225,48,108,0.1)';
+        btn.style.color = '#E1306C';
+        btn.innerHTML = '<span>📸</span> Follow on Instagram';
+      } else if (platform === 'youtube') {
+        btn.style.borderColor = 'rgba(255,0,0,0.3)';
+        btn.style.background = 'rgba(255,0,0,0.1)';
+        btn.style.color = '#FF0000';
+        btn.innerHTML = '<span>▶</span> Subscribe on YouTube';
+      }
+      btn.style.pointerEvents = 'auto';
+      btn.style.animation = 'shake 0.6s ease';
+      setTimeout(() => btn.style.animation = '', 600);
+    }
+
+    // Hide confirm section
+    const confirmSection = document.getElementById('confirmSection');
+    if (confirmSection) confirmSection.style.display = 'none';
+    if (checkbox) {
+      checkbox.checked = false;
+      checkbox.disabled = true;
+    }
+
+    updateProgress();
+    showWarning(`⚠️ You only spent ${secondsAway} seconds on ${capitalize(platform)}. You need at least 30 seconds to actually follow. Please try again and genuinely follow the account.`);
   }
 
   function confirmFollowed(platform) {
     followed[platform] = true;
     const btn = document.getElementById('follow' + capitalize(platform));
     if (btn) {
-      btn.classList.add('followed');
       btn.style.borderColor = 'rgba(76,175,80,0.6)';
-      btn.style.background = 'rgba(76,175,80,0.12)';
+      btn.style.background = 'rgba(76,175,80,0.1)';
       btn.style.color = '#4CAF50';
-      btn.innerHTML = btn.innerHTML + ' <span style="margin-left:auto;font-size:12px;">✅ Done</span>';
-      btn.style.pointerEvents = 'none'; // Can't click again
+      btn.style.pointerEvents = 'none';
+
+      const labels = {
+        twitter: '𝕏 Twitter / X',
+        instagram: '📸 Instagram',
+        youtube: '▶ YouTube'
+      };
+      btn.innerHTML = `<span>✅</span> ${labels[platform]} — Followed!`;
     }
     updateProgress();
   }
@@ -1376,33 +1451,41 @@
     const count = Object.values(followed).filter(Boolean).length;
     const progressEl = document.getElementById('followProgress');
 
+    const messages = [
+      '0/3 — Click each button and follow all 3 accounts',
+      '1/3 ✅ — 2 more platforms to go',
+      '2/3 ✅✅ — 1 more platform to go',
+      '3/3 ✅✅✅ — All followed! You can now confirm below'
+    ];
+
+    const colors = [
+      'rgba(255,255,255,0.3)',
+      '#FFD700',
+      '#FFD700',
+      '#4CAF50'
+    ];
+
     if (progressEl) {
-      if (count === 0) {
-        progressEl.textContent = '0/3 platforms followed — click each button above';
-        progressEl.style.color = 'rgba(255,255,255,0.3)';
-      } else if (count === 1) {
-        progressEl.textContent = '1/3 ✅ — 2 more to go';
-        progressEl.style.color = '#FFD700';
-      } else if (count === 2) {
-        progressEl.textContent = '2/3 ✅✅ — 1 more to go';
-        progressEl.style.color = '#FFD700';
-      } else if (count === 3) {
-        progressEl.textContent = '3/3 ✅✅✅ — All platforms followed!';
-        progressEl.style.color = '#4CAF50';
-        // Now enable the checkbox
-        const confirmSection = document.getElementById('confirmSection');
-        if (confirmSection) confirmSection.style.display = 'block';
-        if (checkbox) {
-          checkbox.disabled = false;
-          checkbox.style.cursor = 'pointer';
-        }
-      }
+      progressEl.textContent = messages[count];
+      progressEl.style.color = colors[count];
     }
+
+    if (count === 3) {
+      const confirmSection = document.getElementById('confirmSection');
+      if (confirmSection) confirmSection.style.display = 'block';
+      if (checkbox) {
+        checkbox.disabled = false;
+        checkbox.style.cursor = 'pointer';
+      }
+    } else {
+      const confirmSection = document.getElementById('confirmSection');
+      if (confirmSection) confirmSection.style.display = 'none';
+    }
+
     checkSubmitStatus();
   }
 
   function checkSubmitStatus() {
-    const submitBtn = document.getElementById('submitBtn');
     const allFollowed = Object.values(followed).every(Boolean);
     const checkboxChecked = checkbox && checkbox.checked;
 
@@ -1411,7 +1494,6 @@
       submitBtn.style.opacity = '1';
       submitBtn.style.cursor = 'pointer';
       submitBtn.style.boxShadow = '0 0 50px rgba(255,215,0,0.5)';
-      submitBtn.textContent = '🏆 Join The Waitlist';
     } else {
       submitBtn.disabled = true;
       submitBtn.style.opacity = '0.4';
@@ -1420,18 +1502,17 @@
     }
   }
 
-  // Add checkbox change listener
   if (checkbox) {
     checkbox.addEventListener('change', checkSubmitStatus);
   }
 
   function shakeUnfollowed() {
-    ['twitter', 'instagram', 'youtube'].forEach(platform => {
-      if (!followed[platform]) {
-        const btn = document.getElementById('follow' + capitalize(platform));
+    ['twitter', 'instagram', 'youtube'].forEach(p => {
+      if (!followed[p]) {
+        const btn = document.getElementById('follow' + capitalize(p));
         if (btn) {
-          btn.style.animation = 'shake 0.5s ease';
-          setTimeout(() => btn.style.animation = '', 500);
+          btn.style.animation = 'shake 0.6s ease';
+          setTimeout(() => btn.style.animation = '', 600);
         }
       }
     });
@@ -1442,7 +1523,7 @@
     if (warning) {
       warning.textContent = msg;
       warning.style.display = 'block';
-      setTimeout(() => warning.style.display = 'none', 5000);
+      setTimeout(() => warning.style.display = 'none', 6000);
     }
   }
 
@@ -1456,14 +1537,12 @@
 
   let userIP = null;
 
-  // Fetch IP immediately on page load
   async function fetchIP() {
     try {
       const res = await fetch('https://api.ipify.org?format=json');
       const data = await res.json();
       userIP = data.ip;
 
-      // Check immediately if this IP already submitted
       const storedIPs = JSON.parse(localStorage.getItem('zeptra_ips') || '[]');
       const deviceSubmitted = localStorage.getItem('zeptra_submitted') === 'true';
 
@@ -1478,8 +1557,6 @@
   function showAlreadyRegistered() {
     const formEl = document.getElementById('waitlistForm');
     const successEl = document.getElementById('formSuccess');
-    const waitlistSection = document.getElementById('waitlist');
-
     if (formEl) formEl.style.display = 'none';
     if (successEl) {
       successEl.style.display = 'block';
@@ -1488,14 +1565,13 @@
         <div class="form-success-title" style="color:#FF6B6B;">ALREADY REGISTERED</div>
         <p class="form-success-text">
           This device has already joined the Zeptra waitlist.<br><br>
-          <strong style="color:var(--gold)">One registration per device.</strong><br>
+          <strong style="color:var(--gold)">One registration per device only.</strong><br>
           We'll see you at launch! 🏆
         </p>
       `;
     }
   }
 
-  // Run IP fetch immediately
   fetchIP();
 
   // ══════════════════════════════════════════
@@ -1509,35 +1585,33 @@
     form.addEventListener('submit', async function(e) {
       e.preventDefault();
 
-      const submitBtn = document.getElementById('submitBtn');
-
-      // Final check — all platforms followed
+      // Triple check everything
       if (!Object.values(followed).every(Boolean)) {
-        showWarning('⚠️ You must follow Zeptra on all 3 platforms before submitting.');
+        showWarning('⚠️ You must follow all 3 platforms for at least 30 seconds each.');
         shakeUnfollowed();
         return;
       }
 
-      // Final check — checkbox ticked
       if (!checkbox || !checkbox.checked) {
-        showWarning('⚠️ Please tick the confirmation box to continue.');
+        showWarning('⚠️ Please tick the confirmation box.');
         return;
       }
 
-      // Final IP duplicate check
       const storedIPs = JSON.parse(localStorage.getItem('zeptra_ips') || '[]');
-      if (localStorage.getItem('zeptra_submitted') === 'true' || (userIP && userIP !== 'unknown' && storedIPs.includes(userIP))) {
+      if (localStorage.getItem('zeptra_submitted') === 'true' ||
+         (userIP && userIP !== 'unknown' && storedIPs.includes(userIP))) {
         showAlreadyRegistered();
         return;
       }
 
-      // All checks passed — submit
       submitBtn.textContent = '⏳ Submitting...';
       submitBtn.disabled = true;
 
       const data = new FormData(form);
       data.append('ip_address', userIP || 'unknown');
-      data.append('device_time', new Date().toISOString());
+      data.append('submission_time', new Date().toISOString());
+      data.append('platforms_followed', 'Twitter, Instagram, YouTube');
+      data.append('time_spent_per_platform', '30+ seconds each');
 
       try {
         const res = await fetch(form.action, {
@@ -1547,14 +1621,12 @@
         });
 
         if (res.ok) {
-          // Lock this device permanently
           localStorage.setItem('zeptra_submitted', 'true');
           if (userIP && userIP !== 'unknown') {
             const ips = JSON.parse(localStorage.getItem('zeptra_ips') || '[]');
             ips.push(userIP);
             localStorage.setItem('zeptra_ips', JSON.stringify(ips));
           }
-          // Show success
           form.style.display = 'none';
           successEl.style.display = 'block';
         } else {
@@ -1565,7 +1637,7 @@
       } catch(err) {
         submitBtn.textContent = '🏆 Join The Waitlist';
         submitBtn.disabled = false;
-        showWarning('⚠️ Connection error. Please check your internet and try again.');
+        showWarning('⚠️ Connection error. Please check your internet.');
       }
     });
   }
